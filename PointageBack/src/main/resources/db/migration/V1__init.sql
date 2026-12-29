@@ -276,6 +276,6 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Seed singleton settings row
-INSERT INTO system_settings (id, max_speed_kph, signal_loss_minutes, departure_delay_tolerance_minutes, geofence_radius_meters)
-VALUES (1, 90, 15, 20, 500)
+INSERT INTO system_settings (id, max_speed_kph, signal_loss_minutes, departure_delay_tolerance_minutes, geofence_radius_meters, updated_at)
+VALUES (1, 90, 15, 20, 500, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
