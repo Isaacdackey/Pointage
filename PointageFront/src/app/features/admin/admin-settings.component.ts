@@ -43,6 +43,8 @@ export class AdminSettingsComponent implements OnInit {
   private apiService = inject(ApiService);
 
   activeTab: 'AUDIT' | 'THRESHOLDS' | 'USERS' = 'AUDIT';
+  isLoadingAuditLogs = false;
+  isLoadingUsers = false;
 
   ngOnInit(): void {
     this.loadFromApi();
@@ -63,6 +65,7 @@ export class AdminSettingsComponent implements OnInit {
       error: () => { /* Garde les valeurs affichees si backend temporairement injoignable */ }
     });
 
+    this.isLoadingUsers = true;
     this.apiService.getUsers().subscribe({
       next: list => {
         this.users = list.map(u => ({
@@ -75,10 +78,12 @@ export class AdminSettingsComponent implements OnInit {
           lastLogin: u.lastLogin ? new Date(u.lastLogin).toLocaleString('fr-FR') : 'Jamais connecté',
           status: u.active ? 'ACTIF' : 'SUSPENDU'
         }));
+        this.isLoadingUsers = false;
       },
-      error: () => {}
+      error: () => { this.isLoadingUsers = false; }
     });
 
+    this.isLoadingAuditLogs = true;
     this.apiService.getAuditLogs().subscribe({
       next: logs => {
         this.auditLogs = logs.map(l => ({
@@ -91,8 +96,9 @@ export class AdminSettingsComponent implements OnInit {
           details: l.details || '',
           ipAddress: l.ipAddress || '-'
         }));
+        this.isLoadingAuditLogs = false;
       },
-      error: () => {}
+      error: () => { this.isLoadingAuditLogs = false; }
     });
   }
 
@@ -106,48 +112,7 @@ export class AdminSettingsComponent implements OnInit {
   thresholds = { ...this.initialThresholds };
   isDirty = false;
 
-  auditLogs: AuditEntry[] = [
-    {
-      id: 'aud-1',
-      timestamp: '2026-10-23T11:25:12Z',
-      actor: 'Samba Kane',
-      role: 'USER',
-      action: 'VEHICLE_REASSIGN',
-      targetEntity: 'Véhicule DK-4920-BA',
-      details: 'Réassignation temporaire du véhicule suite absence chauffeur titulaire.',
-      ipAddress: '196.12.100.45'
-    },
-    {
-      id: 'aud-2',
-      timestamp: '2026-10-23T10:12:44Z',
-      actor: 'Amadou Diallo',
-      role: 'SUPER_ADMIN',
-      action: 'SITE_CREATED',
-      targetEntity: 'Site Total Almadies',
-      details: 'Création du site favori géofencé (rayon 20m).',
-      ipAddress: '196.12.100.10'
-    },
-    {
-      id: 'aud-3',
-      timestamp: '2026-10-23T09:40:02Z',
-      actor: 'Amadou Diallo',
-      role: 'SUPER_ADMIN',
-      action: 'CONFIG_RULE_UPDATE',
-      targetEntity: 'Règle Vitesse Maximale',
-      details: 'Mise à jour du seuil de vitesse voie express à 90 km/h.',
-      ipAddress: '196.12.100.10'
-    },
-    {
-      id: 'aud-4',
-      timestamp: '2026-10-19T10:15:30Z',
-      actor: 'Amadou Diallo',
-      role: 'ADMIN',
-      action: 'VEHICLE_TRACKER_LINK',
-      targetEntity: 'DK-4920-BA -> tr-001',
-      details: 'Association temporelle du traceur Teltonika FMB920 au véhicule Hilux.',
-      ipAddress: '196.12.100.10'
-    }
-  ];
+  auditLogs: AuditEntry[] = [];
 
   markDirty(): void {
     this.isDirty =
@@ -199,28 +164,7 @@ export class AdminSettingsComponent implements OnInit {
   }
 
   // Gestion des Utilisateurs (Conformité Retranscription 23 Octobre)
-  users: ManagedUser[] = [
-    {
-      id: 'usr-1',
-      fullName: 'Amadou Diallo',
-      email: 'admin@geofleet.sn',
-      role: 'SUPER_ADMIN',
-      phone: '+221 77 100 20 30',
-      location: 'Direction Générale - Dakar',
-      lastLogin: 'Aujourd\'hui 12:45',
-      status: 'ACTIF'
-    },
-    {
-      id: 'usr-2',
-      fullName: 'Samba Kane',
-      email: 'logistique@geofleet.sn',
-      role: 'USER',
-      phone: '+221 78 200 40 50',
-      location: 'Poste Exploitation - Diamniadio',
-      lastLogin: 'Aujourd\'hui 13:10',
-      status: 'ACTIF'
-    }
-  ];
+  users: ManagedUser[] = [];
 
   isUserModalOpen = false;
   showPassword = false;
