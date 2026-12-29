@@ -1,0 +1,61 @@
+name: CI — GeoFleet (Pointage)
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  backend:
+    name: Backend (Spring Boot 4.1.1 / Java 21)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: PointageBack
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compile & Run Unit Tests
+        run: chmod +x mvnw && ./mvnw -B test
+
+  frontend:
+    name: Frontend (Angular 19)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: PointageFront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: PointageFront/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript check (app + specs)
+        run: |
+          npx tsc -p tsconfig.app.json --noEmit
+          npx tsc -p tsconfig.spec.json --noEmit
+      - name: Production Build
+        run: npm run build
+      - name: Unit Tests (ChromeHeadless)
+        run: npm test -- --watch=false --browsers=ChromeHeadless
+      - name: Security Audit (npm audit)
+        run: npm audit --omit=dev --audit-level=high || true
+
+  secrets-scan:
+    name: Secret Scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

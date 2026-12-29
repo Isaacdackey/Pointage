@@ -1,7 +1,9 @@
 package sn.pointage.backend.user.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
+import sn.pointage.backend.audit.service.AuditLogService;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,9 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+
+    @Autowired(required = false)
+    private AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
@@ -62,7 +67,11 @@ public class UserService {
             .active(true)
             .build();
 
-        return UserResponse.fromEntity(userRepository.save(user));
+        UserResponse created = UserResponse.fromEntity(userRepository.save(user));
+        if (auditLogService != null) {
+            auditLogService.record("USER_CREATED", "Utilisateur " + created.email(), "Rôle: " + created.role());
+        }
+        return created;
     }
 
     @Transactional
@@ -83,6 +92,9 @@ public class UserService {
         userRepository.save(user);
 
         String jwtToken = jwtService.generateToken(user);
+        if (auditLogService != null) {
+            auditLogService.record(user.getEmail(), user.getRole().name(), "USER_LOGIN", user.getEmail(), "Connexion réussie", null);
+        }
 
         return new AuthResponse(
             jwtToken,
@@ -111,6 +123,9 @@ public class UserService {
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        if (auditLogService != null) {
+            auditLogService.record("PASSWORD_CHANGED", user.getEmail(), "Mot de passe mis à jour");
+        }
     }
 
     private void assertSelfOrAdmin(Long targetUserId, AuthenticatedUser actor) {

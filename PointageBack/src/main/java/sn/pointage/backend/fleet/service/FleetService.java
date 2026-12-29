@@ -1,5 +1,6 @@
 package sn.pointage.backend.fleet.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,8 @@ import sn.pointage.backend.fleet.dto.TrackerRequest;
 import sn.pointage.backend.fleet.dto.VehicleRequest;
 import sn.pointage.backend.fleet.model.*;
 import sn.pointage.backend.fleet.repository.*;
+import sn.pointage.backend.settings.model.SystemSettings;
+import sn.pointage.backend.settings.repository.SystemSettingsRepository;
 import sn.pointage.backend.shared.exception.EntityExistException;
 import sn.pointage.backend.shared.exception.EntityNotFoundException;
 
@@ -31,6 +34,12 @@ public class FleetService {
     private final GpsPositionRepository gpsPositionRepository;
     private final AlertRepository alertRepository;
     private final double maxSpeedKph;
+
+    @Autowired(required = false)
+    private TelemetryBroadcaster telemetryBroadcaster;
+
+    @Autowired(required = false)
+    private SystemSettingsRepository systemSettingsRepository;
 
     public FleetService(
         VehicleRepository vehicleRepository,
@@ -152,23 +161,39 @@ public class FleetService {
             trackerRepository.save(t);
         });
 
+        // Diffusion temps reel WebSocket STOMP
+        if (telemetryBroadcaster != null) {
+            telemetryBroadcaster.broadcastPosition(saved);
+        }
+
+        // Seuil dynamique depuis system_settings (ou valeur env par defaut)
+        double effectiveMaxSpeed = maxSpeedKph;
+        if (systemSettingsRepository != null) {
+            effectiveMaxSpeed = systemSettingsRepository.findById(SystemSettings.SINGLETON_ID)
+                .map(s -> s.getMaxSpeedKph().doubleValue())
+                .orElse(maxSpeedKph);
+        }
+
         // Detection automatique d'exces de vitesse
-        if (speed > maxSpeedKph) {
+        if (speed > effectiveMaxSpeed) {
             Alert alert = new Alert();
             alert.setType(AlertType.EXCES_VITESSE);
-            alert.setSeverity(speed > maxSpeedKph + 20 ? AlertSeverity.CRITIQUE : AlertSeverity.MAJEURE);
+            alert.setSeverity(speed > effectiveMaxSpeed + 20 ? AlertSeverity.CRITIQUE : AlertSeverity.MAJEURE);
             alert.setStatus(AlertStatus.NOUVELLE);
             alert.setVehicleId(v.getId());
             alert.setVehicleReg(v.getRegistrationNumber());
             alert.setDriverName(v.getAssignedDriverName());
             alert.setOccurredAt(saved.getEventTime());
             alert.setCurrentSpeedKph(speed);
-            alert.setMaxSpeedAllowed(maxSpeedKph);
+            alert.setMaxSpeedAllowed(effectiveMaxSpeed);
             alert.setDescription(String.format(
                 "Excès de vitesse détecté : %.1f km/h (seuil autorisé : %.0f km/h)",
-                speed, maxSpeedKph
+                speed, effectiveMaxSpeed
             ));
-            alertRepository.save(alert);
+            Alert savedAlert = alertRepository.save(alert);
+            if (telemetryBroadcaster != null) {
+                telemetryBroadcaster.broadcastAlert(savedAlert);
+            }
         }
 
         return saved;

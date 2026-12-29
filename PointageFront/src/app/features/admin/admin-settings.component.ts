@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -38,11 +38,63 @@ export interface ManagedUser {
   templateUrl: './admin-settings.component.html',
   styleUrl: './admin-settings.component.scss'
 })
-export class AdminSettingsComponent {
+export class AdminSettingsComponent implements OnInit {
   private toast = inject(ToastService);
   private apiService = inject(ApiService);
 
   activeTab: 'AUDIT' | 'THRESHOLDS' | 'USERS' = 'AUDIT';
+
+  ngOnInit(): void {
+    this.loadFromApi();
+  }
+
+  private loadFromApi(): void {
+    this.apiService.getSettings().subscribe({
+      next: s => {
+        this.initialThresholds = {
+          maxSpeedKph: s.maxSpeedKph,
+          signalLossMinutes: s.signalLossMinutes,
+          departureDelayToleranceMinutes: s.departureDelayToleranceMinutes,
+          geofenceRadiusMeters: s.geofenceRadiusMeters
+        };
+        this.thresholds = { ...this.initialThresholds };
+        this.isDirty = false;
+      },
+      error: () => { /* Garde les valeurs affichees si backend temporairement injoignable */ }
+    });
+
+    this.apiService.getUsers().subscribe({
+      next: list => {
+        this.users = list.map(u => ({
+          id: String(u.id),
+          fullName: u.fullName,
+          email: u.email,
+          role: u.role,
+          phone: u.phone,
+          location: u.location,
+          lastLogin: u.lastLogin ? new Date(u.lastLogin).toLocaleString('fr-FR') : 'Jamais connecté',
+          status: u.active ? 'ACTIF' : 'SUSPENDU'
+        }));
+      },
+      error: () => {}
+    });
+
+    this.apiService.getAuditLogs().subscribe({
+      next: logs => {
+        this.auditLogs = logs.map(l => ({
+          id: String(l.id),
+          timestamp: l.occurredAt,
+          actor: l.actor,
+          role: l.role,
+          action: l.action,
+          targetEntity: l.targetEntity,
+          details: l.details || '',
+          ipAddress: l.ipAddress || '-'
+        }));
+      },
+      error: () => {}
+    });
+  }
 
   initialThresholds = {
     maxSpeedKph: 90,
@@ -128,9 +180,22 @@ export class AdminSettingsComponent {
       return;
     }
 
-    this.initialThresholds = { ...this.thresholds };
-    this.isDirty = false;
-    this.toast.success('Seuils et règles de détection enregistrés avec succès.');
+    this.apiService.updateSettings({ ...this.thresholds }).subscribe({
+      next: saved => {
+        this.initialThresholds = {
+          maxSpeedKph: saved.maxSpeedKph,
+          signalLossMinutes: saved.signalLossMinutes,
+          departureDelayToleranceMinutes: saved.departureDelayToleranceMinutes,
+          geofenceRadiusMeters: saved.geofenceRadiusMeters
+        };
+        this.thresholds = { ...this.initialThresholds };
+        this.isDirty = false;
+        this.toast.success('Seuils et règles de détection enregistrés en base avec succès.');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.toast.error(err.error?.message || 'Erreur lors de l\'enregistrement des seuils.');
+      }
+    });
   }
 
   // Gestion des Utilisateurs (Conformité Retranscription 23 Octobre)

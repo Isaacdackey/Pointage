@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/guards/auth.guard';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
 import { AdminLayoutComponent } from './layouts/admin-layout/admin-layout.component';
+import { DriverLayoutComponent } from './layouts/driver-layout/driver-layout.component';
 
 export const routes: Routes = [
   // 1. Redirection de la racine vers dashboard (ou login si non connecté)
@@ -24,10 +25,18 @@ export const routes: Routes = [
     ]
   },
 
-  // 3. Redirection automatique de l'ancienne route /driver vers le dashboard
+  // 3. Interface PWA Mobile Chauffeur (hors-ligne IndexedDB)
   {
     path: 'driver',
-    redirectTo: 'dashboard'
+    component: DriverLayoutComponent,
+    canActivate: [authGuard, roleGuard(['SUPER_ADMIN', 'USER'])],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./features/driver/driver-app.component').then(m => m.DriverAppComponent),
+        title: 'Espace Chauffeur • GeoFleet'
+      }
+    ]
   },
 
   // 4. Layout Exploitation & Administration

@@ -6,6 +6,7 @@ import { ApiRestResponse, UserRole } from './auth.service';
 import {
   Alert,
   AlertStatus,
+  Driver,
   GeoSite,
   MaintenanceRecord,
   Mission,
@@ -13,6 +14,7 @@ import {
   ScheduledDeadline,
   ScheduledDeadlineType,
   SiteVisitLog,
+  Tracker,
   Vehicle
 } from '../models/fleet.models';
 
@@ -37,6 +39,26 @@ export interface CreateUserPayload {
   phone?: string;
   location?: string;
   password: string;
+}
+
+export interface SystemSettingsPayload {
+  maxSpeedKph: number;
+  signalLossMinutes: number;
+  departureDelayToleranceMinutes: number;
+  geofenceRadiusMeters: number;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface AuditLogEntry {
+  id: number;
+  occurredAt: string;
+  actor: string;
+  role: string;
+  action: string;
+  targetEntity: string;
+  details: string;
+  ipAddress?: string;
 }
 
 export interface BackendDeadline {
@@ -66,7 +88,7 @@ export interface CreateDeadlinePayload {
 
 /**
  * Client HTTP centralise vers l'API REST Spring Boot (PointageBack).
- * Inclut les adaptateurs de contrat (ex: DeadlineStatus / providerOrPolicyNumber).
+ * Couvre : Users, Settings, AuditLogs, Fleet, Missions, Sites, Alerts, Maintenance, Deadlines.
  */
 @Injectable({
   providedIn: 'root'
@@ -86,10 +108,31 @@ export class ApiService {
       .pipe(map(res => res.data));
   }
 
+  // --- Parametres & Audit ---
+  getSettings(): Observable<SystemSettingsPayload> {
+    return this.http.get<ApiRestResponse<SystemSettingsPayload>>(`${this.baseUrl}/settings`)
+      .pipe(map(res => res.data));
+  }
+
+  updateSettings(payload: SystemSettingsPayload): Observable<SystemSettingsPayload> {
+    return this.http.put<ApiRestResponse<SystemSettingsPayload>>(`${this.baseUrl}/settings`, payload)
+      .pipe(map(res => res.data));
+  }
+
+  getAuditLogs(): Observable<AuditLogEntry[]> {
+    return this.http.get<ApiRestResponse<AuditLogEntry[]>>(`${this.baseUrl}/audit-logs`)
+      .pipe(map(res => res.data ?? []));
+  }
+
   // --- Flotte ---
   getVehicles(): Observable<Vehicle[]> {
     return this.http.get<ApiRestResponse<Vehicle[]>>(`${this.baseUrl}/fleet/vehicles`)
       .pipe(map(res => (res.data ?? []).map(v => ({ ...v, id: String(v.id) }))));
+  }
+
+  createVehicle(payload: Record<string, unknown>): Observable<Vehicle> {
+    return this.http.post<ApiRestResponse<Vehicle>>(`${this.baseUrl}/fleet/vehicles`, payload)
+      .pipe(map(res => ({ ...res.data, id: String(res.data.id) })));
   }
 
   deleteVehicle(id: string): Observable<void> {
@@ -97,10 +140,35 @@ export class ApiService {
       .pipe(map(() => undefined));
   }
 
+  getDrivers(): Observable<Driver[]> {
+    return this.http.get<ApiRestResponse<Driver[]>>(`${this.baseUrl}/fleet/drivers`)
+      .pipe(map(res => (res.data ?? []).map(d => ({ ...d, id: String(d.id) }))));
+  }
+
+  createDriver(payload: Record<string, unknown>): Observable<Driver> {
+    return this.http.post<ApiRestResponse<Driver>>(`${this.baseUrl}/fleet/drivers`, payload)
+      .pipe(map(res => ({ ...res.data, id: String(res.data.id) })));
+  }
+
+  getTrackers(): Observable<Tracker[]> {
+    return this.http.get<ApiRestResponse<Tracker[]>>(`${this.baseUrl}/fleet/trackers`)
+      .pipe(map(res => (res.data ?? []).map(t => ({ ...t, id: String(t.id) }))));
+  }
+
+  createTracker(payload: Record<string, unknown>): Observable<Tracker> {
+    return this.http.post<ApiRestResponse<Tracker>>(`${this.baseUrl}/fleet/trackers`, payload)
+      .pipe(map(res => ({ ...res.data, id: String(res.data.id) })));
+  }
+
   // --- Missions ---
   getMissions(): Observable<Mission[]> {
     return this.http.get<ApiRestResponse<Mission[]>>(`${this.baseUrl}/missions`)
       .pipe(map(res => (res.data ?? []).map(m => ({ ...m, id: String(m.id), vehicleId: String(m.vehicleId), driverId: String(m.driverId) }))));
+  }
+
+  createMission(payload: Record<string, unknown>): Observable<Mission> {
+    return this.http.post<ApiRestResponse<Mission>>(`${this.baseUrl}/missions`, payload)
+      .pipe(map(res => ({ ...res.data, id: String(res.data.id), vehicleId: String(res.data.vehicleId), driverId: String(res.data.driverId) })));
   }
 
   updateMissionStatus(id: string, status: MissionStatus): Observable<Mission> {
@@ -117,6 +185,16 @@ export class ApiService {
   getSites(): Observable<GeoSite[]> {
     return this.http.get<ApiRestResponse<GeoSite[]>>(`${this.baseUrl}/sites`)
       .pipe(map(res => (res.data ?? []).map(s => ({ ...s, id: String(s.id) }))));
+  }
+
+  createSite(payload: Record<string, unknown>): Observable<GeoSite> {
+    return this.http.post<ApiRestResponse<GeoSite>>(`${this.baseUrl}/sites`, payload)
+      .pipe(map(res => ({ ...res.data, id: String(res.data.id) })));
+  }
+
+  deleteSite(id: string): Observable<void> {
+    return this.http.delete<ApiRestResponse<void>>(`${this.baseUrl}/sites/${id}`)
+      .pipe(map(() => undefined));
   }
 
   getSiteVisits(): Observable<SiteVisitLog[]> {
@@ -150,6 +228,11 @@ export class ApiService {
       .pipe(map(res => (res.data ?? []).map(r => ({ ...r, id: String(r.id), vehicleId: String(r.vehicleId) }))));
   }
 
+  createMaintenanceRecord(payload: Record<string, unknown>): Observable<MaintenanceRecord> {
+    return this.http.post<ApiRestResponse<MaintenanceRecord>>(`${this.baseUrl}/maintenance`, payload)
+      .pipe(map(res => ({ ...res.data, id: String(res.data.id), vehicleId: String(res.data.vehicleId) })));
+  }
+
   getDeadlines(type?: ScheduledDeadlineType): Observable<ScheduledDeadline[]> {
     const params = type ? new HttpParams().set('type', type) : undefined;
     return this.http.get<ApiRestResponse<BackendDeadline[]>>(`${this.baseUrl}/deadlines`, { params })
@@ -159,6 +242,11 @@ export class ApiService {
   createDeadline(payload: CreateDeadlinePayload): Observable<ScheduledDeadline> {
     return this.http.post<ApiRestResponse<BackendDeadline>>(`${this.baseUrl}/deadlines`, payload)
       .pipe(map(res => this.mapDeadlineFromApi(res.data)));
+  }
+
+  deleteDeadline(id: string): Observable<void> {
+    return this.http.delete<ApiRestResponse<void>>(`${this.baseUrl}/deadlines/${id}`)
+      .pipe(map(() => undefined));
   }
 
   mapDeadlineFromApi(d: BackendDeadline): ScheduledDeadline {

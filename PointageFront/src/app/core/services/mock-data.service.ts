@@ -2,12 +2,43 @@ import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, of } from 'rxjs';
 import { Vehicle, Driver, Tracker, Mission, Alert, GpsPosition, TripEvent, MaintenanceRecord, VehicleType, GeoSite, SiteVisitLog, ScheduledDeadline, ScheduledDeadlineType } from '../models/fleet.models';
 import { NotificationService } from './notification.service';
+import { ApiService } from './api.service';
+import { AuthService } from './auth.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class MockDataService {
   private notificationService = inject(NotificationService);
+  private apiService = inject(ApiService);
+  private authService = inject(AuthService);
+  private apiHydrated = false;
+
+  constructor() {
+    this.authService.currentUser$.subscribe(user => {
+      if (user?.token && !this.apiHydrated) {
+        this.apiHydrated = true;
+        this.syncAllFromBackend();
+      } else if (!user) {
+        this.apiHydrated = false;
+      }
+    });
+  }
+
+  /**
+   * Synchronise l'ensemble des collections metier depuis l'API REST Spring Boot (Render / Neon).
+   */
+  syncAllFromBackend(): void {
+    this.apiService.getVehicles().subscribe({ next: list => this.vehicles$.next(list), error: () => {} });
+    this.apiService.getDrivers().subscribe({ next: list => this.drivers$.next(list), error: () => {} });
+    this.apiService.getTrackers().subscribe({ next: list => this.trackers$.next(list), error: () => {} });
+    this.apiService.getMissions().subscribe({ next: list => this.missions$.next(list), error: () => {} });
+    this.apiService.getAlerts().subscribe({ next: list => this.alerts$.next(list), error: () => {} });
+    this.apiService.getSites().subscribe({ next: list => this.geoSites$.next(list), error: () => {} });
+    this.apiService.getSiteVisits().subscribe({ next: list => this.siteVisits$.next(list), error: () => {} });
+    this.apiService.getMaintenanceRecords().subscribe({ next: list => this.maintenanceRecords$.next(list), error: () => {} });
+    this.apiService.getDeadlines().subscribe({ next: list => this.deadlines$.next(list), error: () => {} });
+  }
   private vehicles$ = new BehaviorSubject<Vehicle[]>([
     {
       id: 'v1',
@@ -542,6 +573,14 @@ export class MockDataService {
       title: 'Nouveau Chauffeur Enregistré',
       body: `${newDriver.fullName} (${newDriver.licenseNumber}) ajouté à la flotte.`
     });
+    if (this.authService.getToken()) {
+      this.apiService.createDriver({
+        fullName: newDriver.fullName,
+        licenseNumber: newDriver.licenseNumber,
+        phone: newDriver.phone,
+        status: newDriver.status
+      }).subscribe({ next: saved => this.drivers$.next(this.drivers$.getValue().map(d => d.id === newDriver.id ? saved : d)), error: () => {} });
+    }
     return newDriver;
   }
 
@@ -571,6 +610,16 @@ export class MockDataService {
       title: 'Nouveau Boîtier Traceur Enregistré',
       body: `Boîtier ${newTracker.identifier} (${newTracker.vendor} ${newTracker.model}) ajouté au parc.`
     });
+    if (this.authService.getToken()) {
+      this.apiService.createTracker({
+        identifier: newTracker.identifier,
+        vendor: newTracker.vendor,
+        model: newTracker.model,
+        protocol: newTracker.protocol,
+        status: newTracker.status,
+        batteryPercent: newTracker.batteryPercent
+      }).subscribe({ next: saved => this.trackers$.next(this.trackers$.getValue().map(t => t.id === newTracker.id ? saved : t)), error: () => {} });
+    }
     return newTracker;
   }
 
@@ -646,6 +695,22 @@ export class MockDataService {
       title: 'Nouveau Véhicule Enregistré',
       body: `Le véhicule ${vehicle.registrationNumber} (${vehicle.make} ${vehicle.model}) a été ajouté à la flotte.`
     });
+    if (this.authService.getToken()) {
+      this.apiService.createVehicle({
+        registrationNumber: vehicle.registrationNumber,
+        make: vehicle.make,
+        model: vehicle.model,
+        type: vehicle.type,
+        status: vehicle.status,
+        currentTrackerId: vehicle.currentTrackerId,
+        assignedDriverId: vehicle.assignedDriverId && /^\d+$/.test(vehicle.assignedDriverId) ? Number(vehicle.assignedDriverId) : null,
+        odometerKm: vehicle.odometerKm,
+        technicalInspectionExpiry: vehicle.technicalInspectionExpiry,
+        insuranceExpiry: vehicle.insuranceExpiry,
+        registrationCardNumber: vehicle.registrationCardNumber,
+        canCutEngineRemotely: vehicle.canCutEngineRemotely
+      }).subscribe({ next: saved => this.vehicles$.next(this.vehicles$.getValue().map(x => x.id === vehicle.id ? saved : x)), error: () => {} });
+    }
 
     return vehicle;
   }
@@ -700,6 +765,21 @@ export class MockDataService {
       title: 'Nouvelle Tournée / Mission Planifiée',
       body: `${mission.code} assignée à ${mission.driverName} (${mission.vehicleReg}). Trajet surveillé par télématique.`
     });
+    if (this.authService.getToken() && /^\d+$/.test(mission.vehicleId) && /^\d+$/.test(mission.driverId)) {
+      this.apiService.createMission({
+        title: mission.title,
+        vehicleId: Number(mission.vehicleId),
+        driverId: Number(mission.driverId),
+        originName: mission.originName,
+        destinationName: mission.destinationName,
+        originSiteId: mission.originSiteId && /^\d+$/.test(mission.originSiteId) ? Number(mission.originSiteId) : null,
+        destinationSiteId: mission.destinationSiteId && /^\d+$/.test(mission.destinationSiteId) ? Number(mission.destinationSiteId) : null,
+        plannedStartTime: mission.plannedStartTime,
+        plannedEndTime: mission.plannedEndTime,
+        distanceKm: mission.distanceKm,
+        notes: mission.notes
+      }).subscribe({ next: saved => this.missions$.next(this.missions$.getValue().map(x => x.id === mission.id ? saved : x)), error: () => {} });
+    }
 
     return mission;
   }
@@ -737,6 +817,9 @@ export class MockDataService {
       title: 'Départ Accepté & Validé',
       body: `Mission ${mission.code} (${mission.vehicleReg}) officiellement démarrée. Suivi télématique actif.`
     });
+    if (this.authService.getToken() && /^\d+$/.test(missionId)) {
+      this.apiService.updateMissionStatus(missionId, 'EN_COURS').subscribe({ error: () => {} });
+    }
   }
 
   
@@ -762,6 +845,9 @@ export class MockDataService {
     }
 
     this.missions$.next([...missions]);
+    if (this.authService.getToken() && /^\d+$/.test(missionId)) {
+      this.apiService.updateMissionStatus(missionId, 'TERMINEE').subscribe({ error: () => {} });
+    }
 
     this.notificationService.sendPushNotification({
       title: 'Mission Validée & Clôturée',
@@ -866,6 +952,9 @@ export class MockDataService {
       }
 
       this.alerts$.next([...alerts]);
+      if (this.authService.getToken() && /^\d+$/.test(alertId)) {
+        this.apiService.updateAlertStatus(alertId, newStatus, details).subscribe({ error: () => {} });
+      }
       if (newStatus === 'CLOTUREE') {
         this.notificationService.sendPushNotification({
           title: 'Alerte clôturée',
@@ -1041,6 +1130,18 @@ export class MockDataService {
       title: 'Échéance Programmée Enregistrée',
       body: `Rappel ${newDl.type} fixé au ${newDl.dueDate} pour ${newDl.vehicleReg} (alerte ${newDl.reminderLeadDays}j avant).`
     });
+    if (this.authService.getToken() && /^\d+$/.test(dl.vehicleId)) {
+      this.apiService.createDeadline({
+        vehicleId: Number(dl.vehicleId),
+        type: dl.type,
+        title: dl.title,
+        dueDate: dl.dueDate,
+        reminderLeadDays: dl.reminderLeadDays,
+        odometerDueKm: dl.odometerDueKm,
+        providerOrPolicyNumber: dl.provider,
+        notes: dl.notes
+      }).subscribe({ next: saved => this.deadlines$.next(this.deadlines$.getValue().map(x => x.id === newDl.id ? saved : x)), error: () => {} });
+    }
     return newDl;
   }
 
@@ -1064,6 +1165,22 @@ export class MockDataService {
       title: 'Intervention Maintenance Enregistrée',
       body: `${newRecord.title} pour le véhicule ${newRecord.vehicleReg} (${newRecord.costCfa.toLocaleString('fr-FR')} FCFA).`
     });
+    if (this.authService.getToken() && /^\d+$/.test(record.vehicleId)) {
+      this.apiService.createMaintenanceRecord({
+        vehicleId: Number(record.vehicleId),
+        type: record.type,
+        title: record.title,
+        description: record.description,
+        serviceDate: record.serviceDate,
+        costCfa: record.costCfa,
+        provider: record.provider,
+        odometerKm: record.odometerKm,
+        status: record.status,
+        performedBy: record.performedBy,
+        nextDueDate: record.nextDueDate,
+        nextDueOdometerKm: record.nextDueOdometerKm
+      }).subscribe({ next: saved => this.maintenanceRecords$.next(this.maintenanceRecords$.getValue().map(x => x.id === newRecord.id ? saved : x)), error: () => {} });
+    }
 
     return newRecord;
   }
@@ -1217,6 +1334,20 @@ export class MockDataService {
       title: 'Nouveau Site Favori Enregistré',
       body: `Site ${newSite.name} ajouté avec rayon de géofencing de ${newSite.radiusMeters}m.`
     });
+    if (this.authService.getToken()) {
+      this.apiService.createSite({
+        name: newSite.name,
+        category: newSite.category,
+        address: newSite.address,
+        latitude: newSite.latitude,
+        longitude: newSite.longitude,
+        radiusMeters: newSite.radiusMeters,
+        minStopDurationMinutes: newSite.minStopDurationMinutes,
+        contactName: newSite.contactName,
+        contactPhone: newSite.contactPhone,
+        notes: newSite.notes
+      }).subscribe({ next: saved => this.geoSites$.next(this.geoSites$.getValue().map(x => x.id === newSite.id ? saved : x)), error: () => {} });
+    }
 
     return newSite;
   }

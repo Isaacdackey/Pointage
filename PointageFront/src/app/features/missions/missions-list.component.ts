@@ -648,23 +648,49 @@ export class MissionsListComponent implements OnInit, OnDestroy {
       [this.destCoords.lat, this.destCoords.lng]
     ];
 
+    // Tracer temporairement la ligne directe puis recuperer l'itineraire routier reel (OSRM)
     this.routeLine = L.polyline(coords, {
       color: '#3b82f6',
       weight: 3,
       dashArray: '6, 6',
-      opacity: 0.9
+      opacity: 0.75
     }).addTo(this.missionMap);
 
-    // Calcul automatique de la distance
+    // Calcul Haversine immediat (fallback hors-ligne)
     this.newMission.distanceKm = this.calculateDistance(
       this.originCoords.lat,
       this.originCoords.lng,
       this.destCoords.lat,
       this.destCoords.lng
     );
-
-    // Recadrer la carte
     this.missionMap.fitBounds(this.routeLine.getBounds(), { padding: [40, 40], maxZoom: 14 });
+
+    // Itineraire routier reel via OSRM (distance & geometrie reelles)
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${this.originCoords.lng},${this.originCoords.lat};${this.destCoords.lng},${this.destCoords.lat}?overview=full&geometries=geojson`;
+    fetch(osrmUrl)
+      .then(res => res.json())
+      .then(data => {
+        const route = data?.routes?.[0];
+        if (!route || !this.missionMap) return;
+        const routeCoords: [number, number][] = (route.geometry?.coordinates || []).map(
+          (c: [number, number]) => [c[1], c[0]]
+        );
+        if (routeCoords.length > 1) {
+          if (this.routeLine) this.missionMap.removeLayer(this.routeLine);
+          this.routeLine = L.polyline(routeCoords, {
+            color: '#2563eb',
+            weight: 4,
+            opacity: 0.92
+          }).addTo(this.missionMap);
+          this.missionMap.fitBounds(this.routeLine.getBounds(), { padding: [40, 40], maxZoom: 14 });
+        }
+        if (typeof route.distance === 'number') {
+          this.newMission.distanceKm = Math.round((route.distance / 1000) * 10) / 10;
+        }
+      })
+      .catch(() => {
+        // Fallback Haversine conserve silencieusement en mode hors-ligne
+      });
   }
 
   startMission(mission: Mission): void {
