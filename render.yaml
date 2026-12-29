@@ -37,3 +37,8 @@ services:
         sync: false
       - key: MAX_SPEED_KPH
         value: "90"
+      # Optionnel : creation automatique du premier SUPER_ADMIN au demarrage
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
