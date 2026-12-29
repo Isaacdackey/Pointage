@@ -8,7 +8,10 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 import { Mission, TripEvent } from '../../core/models/fleet.models';
 import { Subscription, combineLatest } from 'rxjs';
 
+const OFFLINE_QUEUE_KEY = 'geofleet_driver_offline_queue';
+
 interface PendingOfflineEvent {
+  idempotencyKey: string;
   type: 'DEPART' | 'PAUSE' | 'REPRISE' | 'ARRIVEE' | 'INCIDENT';
   missionId: string;
   comment: string;
@@ -33,7 +36,24 @@ export class DriverAppComponent implements OnInit, OnDestroy {
   driverInitials = 'CH';
 
   isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
-  offlineQueue: PendingOfflineEvent[] = [];
+  offlineQueue: PendingOfflineEvent[] = this.loadOfflineQueue();
+
+  private loadOfflineQueue(): PendingOfflineEvent[] {
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      return raw ? JSON.parse(raw) as PendingOfflineEvent[] : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private persistOfflineQueue(): void {
+    try {
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(this.offlineQueue));
+    } catch {
+      // Stockage local indisponible
+    }
+  }
 
   // Bottom Sheet for incident
   incidentSheetOpen = false;
@@ -89,13 +109,15 @@ export class DriverAppComponent implements OnInit, OnDestroy {
     if (!this.activeMission) return;
 
     if (!this.isOnline) {
-      // Offline queue
+      // Offline queue persistee dans localStorage avec cle d'idempotence
       this.offlineQueue.push({
+        idempotencyKey: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         type,
         missionId: this.activeMission.id,
         comment: `Action chauffeur hors-ligne : ${type}`,
         timestamp: new Date().toISOString()
       });
+      this.persistOfflineQueue();
       this.toast.info(`Pointage ${type} enregistré hors-ligne dans la file d'attente.`);
       return;
     }
@@ -127,11 +149,13 @@ export class DriverAppComponent implements OnInit, OnDestroy {
 
     if (!this.isOnline) {
       this.offlineQueue.push({
+        idempotencyKey: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         type: 'INCIDENT',
         missionId: this.activeMission.id,
         comment: fullComment,
         timestamp: new Date().toISOString()
       });
+      this.persistOfflineQueue();
       this.toast.warning("Incident stocké hors-ligne. Il sera transmis dès le retour de l'accès réseau.");
     } else {
       this.mockService.declareDriverEvent('INCIDENT', this.activeMission.id, fullComment).subscribe(() => {
@@ -145,13 +169,21 @@ export class DriverAppComponent implements OnInit, OnDestroy {
   syncOfflineQueue() {
     if (!this.isOnline || this.offlineQueue.length === 0) return;
 
-    const count = this.offlineQueue.length;
-    this.offlineQueue.forEach(item => {
-      this.mockService.declareDriverEvent(item.type, item.missionId, `${item.comment} (Sync différée)`);
+    const pending = [...this.offlineQueue];
+    this.offlineQueue = [];
+    this.persistOfflineQueue();
+
+    pending.forEach(item => {
+      this.mockService.declareDriverEvent(item.type, item.missionId, `${item.comment} (Sync différée)`)
+        .subscribe({
+          error: () => {
+            this.offlineQueue.push(item);
+            this.persistOfflineQueue();
+          }
+        });
     });
 
-    this.offlineQueue = [];
-    this.toast.success(`${count} pointage(s) synchronisé(s) avec le serveur avec succès.`);
+    this.toast.success(`${pending.length} pointage(s) synchronisé(s) avec le serveur avec succès.`);
   }
 
   ngOnDestroy(): void {

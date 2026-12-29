@@ -3,6 +3,7 @@ package sn.pointage.backend.maintenance.controller;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.pointage.backend.maintenance.dto.MaintenanceRequest;
 import sn.pointage.backend.maintenance.model.MaintenanceRecord;
@@ -39,6 +40,7 @@ public class MaintenanceController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<RestResponse<Void>> deleteRecord(@PathVariable Long id) {
         maintenanceService.deleteRecord(id);
         return ResponseEntity.ok(RestResponse.success(null, "Intervention supprimée"));

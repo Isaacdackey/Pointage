@@ -3,8 +3,11 @@ package sn.pointage.backend.fleet.controller;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import sn.pointage.backend.fleet.dto.DriverRequest;
 import sn.pointage.backend.fleet.dto.GpsIngestRequest;
+import sn.pointage.backend.fleet.dto.TrackerRequest;
 import sn.pointage.backend.fleet.dto.VehicleRequest;
 import sn.pointage.backend.fleet.model.*;
 import sn.pointage.backend.fleet.service.FleetService;
@@ -37,7 +40,7 @@ public class FleetController {
     public ResponseEntity<RestResponse<Vehicle>> createVehicle(@Valid @RequestBody VehicleRequest request) {
         Vehicle created = fleetService.createVehicle(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(RestResponse.success(created, "Véhicule créé avec succès"));
+            .body(RestResponse.success(created, "Véhicule créé avec succès"));
     }
 
     @PutMapping("/vehicles/{id}")
@@ -47,6 +50,7 @@ public class FleetController {
     }
 
     @DeleteMapping("/vehicles/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<RestResponse<Void>> deleteVehicle(@PathVariable Long id) {
         fleetService.deleteVehicle(id);
         return ResponseEntity.ok(RestResponse.success(null, "Véhicule supprimé avec succès"));
@@ -57,7 +61,7 @@ public class FleetController {
     public ResponseEntity<RestResponse<GpsPosition>> recordGpsPosition(@Valid @RequestBody GpsIngestRequest request) {
         GpsPosition pos = fleetService.recordGpsPosition(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(RestResponse.success(pos, "Position GPS ingérée"));
+            .body(RestResponse.success(pos, "Position GPS ingérée"));
     }
 
     // --- Chauffeurs ---
@@ -67,10 +71,10 @@ public class FleetController {
     }
 
     @PostMapping("/drivers")
-    public ResponseEntity<RestResponse<Driver>> createDriver(@Valid @RequestBody Driver driver) {
-        Driver created = fleetService.createDriver(driver);
+    public ResponseEntity<RestResponse<Driver>> createDriver(@Valid @RequestBody DriverRequest request) {
+        Driver created = fleetService.createDriver(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(RestResponse.success(created, "Chauffeur créé avec succès"));
+            .body(RestResponse.success(created, "Chauffeur créé avec succès"));
     }
 
     // --- Traceurs GPS ---
@@ -80,9 +84,9 @@ public class FleetController {
     }
 
     @PostMapping("/trackers")
-    public ResponseEntity<RestResponse<Tracker>> createTracker(@Valid @RequestBody Tracker tracker) {
-        Tracker created = fleetService.createTracker(tracker);
+    public ResponseEntity<RestResponse<Tracker>> createTracker(@Valid @RequestBody TrackerRequest request) {
+        Tracker created = fleetService.createTracker(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(RestResponse.success(created, "Traceur créé avec succès"));
+            .body(RestResponse.success(created, "Traceur créé avec succès"));
     }
 }

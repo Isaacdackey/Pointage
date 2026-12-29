@@ -1,9 +1,13 @@
 package sn.pointage.backend.user.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.pointage.backend.security.AuthenticatedUser;
+import sn.pointage.backend.security.JwtService;
 import sn.pointage.backend.shared.exception.EntityExistException;
 import sn.pointage.backend.shared.exception.EntityNotFoundException;
 import sn.pointage.backend.user.dto.AuthResponse;
@@ -17,7 +21,6 @@ import sn.pointage.backend.user.repository.UserRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +28,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
@@ -34,7 +38,8 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public UserResponse getUserById(Long id) {
+    public UserResponse getUserById(Long id, AuthenticatedUser actor) {
+        assertSelfOrAdmin(id, actor);
         User user = userRepository.findById(id)
             .orElseThrow(() -> new EntityNotFoundException("Utilisateur introuvable"));
         return UserResponse.fromEntity(user);
@@ -42,13 +47,14 @@ public class UserService {
 
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
-        if (userRepository.existsByEmail(request.email().toLowerCase())) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new EntityExistException("Un compte avec cette adresse email existe déjà");
         }
 
         User user = User.builder()
             .fullName(request.fullName().trim())
-            .email(request.email().trim().toLowerCase())
+            .email(normalizedEmail)
             .password(passwordEncoder.encode(request.password()))
             .role(request.role() != null ? request.role() : Role.USER)
             .phone(request.phone() != null ? request.phone().trim() : null)
@@ -61,25 +67,25 @@ public class UserService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.email().trim().toLowerCase())
-            .orElseThrow(() -> new IllegalArgumentException("Identifiants incorrects (email ou mot de passe)"));
+        String normalizedEmail = request.email().trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail)
+            .orElseThrow(() -> new BadCredentialsException("Identifiants incorrects (email ou mot de passe)"));
 
         if (!user.isActive()) {
             throw new IllegalStateException("Ce compte utilisateur a été désactivé par un administrateur");
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new IllegalArgumentException("Identifiants incorrects (email ou mot de passe)");
+            throw new BadCredentialsException("Identifiants incorrects (email ou mot de passe)");
         }
 
         user.setLastLogin(LocalDateTime.now());
         userRepository.save(user);
 
-        // Token de session sécurisé
-        String sessionToken = "geofleet_" + UUID.randomUUID().toString();
+        String jwtToken = jwtService.generateToken(user);
 
         return new AuthResponse(
-            sessionToken,
+            jwtToken,
             user.getId(),
             user.getEmail(),
             user.getFullName(),
@@ -89,7 +95,9 @@ public class UserService {
     }
 
     @Transactional
-    public void changePassword(Long userId, ChangePasswordRequest request) {
+    public void changePassword(Long userId, ChangePasswordRequest request, AuthenticatedUser actor) {
+        assertSelfOrAdmin(userId, actor);
+
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new EntityNotFoundException("Utilisateur introuvable"));
 
@@ -103,5 +111,16 @@ public class UserService {
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+    }
+
+    private void assertSelfOrAdmin(Long targetUserId, AuthenticatedUser actor) {
+        if (actor == null) {
+            throw new AccessDeniedException("Authentification requise");
+        }
+        boolean isAdmin = actor.role() == Role.SUPER_ADMIN;
+        boolean isSelf = actor.userId() != null && actor.userId().equals(targetUserId);
+        if (!isAdmin && !isSelf) {
+            throw new AccessDeniedException("Vous n'êtes pas autorisé à accéder ou modifier ce compte");
+        }
     }
 }

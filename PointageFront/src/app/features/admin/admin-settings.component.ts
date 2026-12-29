@@ -6,6 +6,8 @@ import { ToastService } from '../../shared/services/toast.service';
 
 import { ModalA11yDirective } from '../../shared/directives/modal-a11y.directive';
 import { UserRole } from '../../core/services/auth.service';
+import { ApiService } from '../../core/services/api.service';
+import { HttpErrorResponse } from '@angular/common/http';
 
 interface AuditEntry {
   id: string;
@@ -38,6 +40,7 @@ export interface ManagedUser {
 })
 export class AdminSettingsComponent {
   private toast = inject(ToastService);
+  private apiService = inject(ApiService);
 
   activeTab: 'AUDIT' | 'THRESHOLDS' | 'USERS' = 'AUDIT';
 
@@ -192,35 +195,38 @@ export class AdminSettingsComponent {
       return;
     }
 
-    const created: ManagedUser = {
-      id: 'usr-' + (this.users.length + 1),
+    if (!this.newUser.password || this.newUser.password.length < 6) {
+      this.toast.error('Le mot de passe temporaire doit contenir au moins 6 caractères.');
+      return;
+    }
+
+    this.apiService.createUser({
       fullName: this.newUser.fullName.trim(),
       email: this.newUser.email.trim().toLowerCase(),
       role: this.newUser.role,
       phone: this.newUser.phone.trim() || undefined,
       location: this.newUser.location.trim() || 'Exploitation',
-      lastLogin: 'Jamais connecté',
-      status: 'ACTIF'
-    };
-
-    this.users = [created, ...this.users];
-
-    // Ajouter une entrée d'audit immédiate
-    this.auditLogs = [
-      {
-        id: 'aud-' + Date.now(),
-        timestamp: new Date().toISOString(),
-        actor: 'Amadou Diallo',
-        role: 'SUPER_ADMIN',
-        action: 'USER_CREATED',
-        targetEntity: `Utilisateur ${created.fullName} (${created.role})`,
-        details: `Création du compte utilisateur avec habilitation ${created.role === 'SUPER_ADMIN' ? 'Super Administrateur (tous droits)' : 'Responsable Logistique (sans suppression)'}.`,
-        ipAddress: '196.12.100.10'
+      password: this.newUser.password
+    }).subscribe({
+      next: created => {
+        const mapped: ManagedUser = {
+          id: String(created.id),
+          fullName: created.fullName,
+          email: created.email,
+          role: created.role,
+          phone: created.phone,
+          location: created.location,
+          lastLogin: created.lastLogin || 'Jamais connecté',
+          status: created.active ? 'ACTIF' : 'SUSPENDU'
+        };
+        this.users = [mapped, ...this.users];
+        this.toast.success(`Compte ${created.fullName} créé avec succès en rôle ${created.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Responsable Logistique'}.`);
+        this.closeUserModal();
       },
-      ...this.auditLogs
-    ];
-
-    this.toast.success(`Compte ${created.fullName} créé avec succès en rôle ${created.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Responsable Logistique'}.`);
-    this.closeUserModal();
+      error: (err: HttpErrorResponse) => {
+        const msg = err.error?.message || 'Erreur lors de la création du compte sur le serveur.';
+        this.toast.error(msg);
+      }
+    });
   }
 }

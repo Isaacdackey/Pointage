@@ -233,8 +233,11 @@ export class LiveMapComponent implements AfterViewInit, OnDestroy {
         dashArray: '4, 4'
       }).addTo(this.map);
 
+      const safeName = escapeHtml(site.name);
+      const safeAddress = escapeHtml(site.address);
+
       circle.bindTooltip(
-        `<div style="display:flex;align-items:center;gap:4px;"><span class="material-symbols-outlined" style="font-size:16px;color:#3b82f6;">pin_drop</span><strong>${site.name}</strong></div>Rayon télématique : ${site.radiusMeters}m<br/>Arrêt min. : ${site.minStopDurationMinutes} min`,
+        `<div style="display:flex;align-items:center;gap:4px;"><span class="material-symbols-outlined" style="font-size:16px;color:#3b82f6;">pin_drop</span><strong>${safeName}</strong></div>Rayon télématique : ${site.radiusMeters}m<br/>Arrêt min. : ${site.minStopDurationMinutes} min`,
         { direction: 'top' }
       );
       this.siteCircles.push(circle);
@@ -249,9 +252,6 @@ export class LiveMapComponent implements AfterViewInit, OnDestroy {
         `,
         iconSize: [0, 0]
       });
-
-      const safeName = escapeHtml(site.name);
-      const safeAddress = escapeHtml(site.address);
 
       const marker = L.marker([site.latitude, site.longitude], { icon: siteIcon }).addTo(this.map);
       marker.bindPopup(`

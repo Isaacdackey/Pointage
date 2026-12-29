@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { BehaviorSubject, combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { MockDataService } from '../../core/services/mock-data.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -23,7 +24,13 @@ export class ControlConsoleComponent {
   missions$ = this.mockService.getMissions();
   alerts$ = this.mockService.getAlerts();
 
+  private onlyAnomalies$ = new BehaviorSubject<boolean>(false);
   onlyAnomalies = false;
+
+  setOnlyAnomalies(value: boolean): void {
+    this.onlyAnomalies = value;
+    this.onlyAnomalies$.next(value);
+  }
 
   // Confirmation modal state
   confirmModalOpen = false;
@@ -39,9 +46,9 @@ export class ControlConsoleComponent {
     map(alerts => alerts.filter(a => a.status !== 'CLOTUREE').length)
   );
 
-  // Filtered and sorted alerts: Critique first, then Majeure, then Mineure
-  filteredAlerts$ = this.alerts$.pipe(
-    map(alerts => {
+  // Filtered and sorted alerts: Critique first, then Majeure, then Mineure (reactif au filtre)
+  filteredAlerts$ = combineLatest([this.alerts$, this.onlyAnomalies$]).pipe(
+    map(([alerts, onlyAnomalies]) => {
       const severityWeight: Record<string, number> = {
         CRITIQUE: 3,
         MAJEURE: 2,
@@ -49,7 +56,7 @@ export class ControlConsoleComponent {
       };
 
       let list = [...alerts];
-      if (this.onlyAnomalies) {
+      if (onlyAnomalies) {
         list = list.filter(a => a.severity === 'CRITIQUE' || a.severity === 'MAJEURE');
       }
 

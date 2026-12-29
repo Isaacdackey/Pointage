@@ -24,7 +24,7 @@
           </div>
           <div class="filter-switch">
             <label class="switch-label">
-              <input type="checkbox" [(ngModel)]="onlyAnomalies" />
+              <input type="checkbox" [ngModel]="onlyAnomalies" (ngModelChange)="setOnlyAnomalies($event)" />
               <span>Anomalies critiques et majeures seulement</span>
             </label>
           </div>

@@ -4,7 +4,14 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "missions")
+@Table(
+    name = "missions",
+    indexes = {
+        @Index(name = "idx_missions_vehicle_status", columnList = "vehicleId, status"),
+        @Index(name = "idx_missions_driver_status", columnList = "driverId, status"),
+        @Index(name = "idx_missions_planned_start", columnList = "plannedStartTime")
+    }
+)
 public class Mission {
 
     @Id

@@ -94,8 +94,10 @@ export class MissionsListComponent implements OnInit, OnDestroy {
   destSuggestions: Array<{ label: string; sublabel?: string; lat: number; lng: number; isFavorite?: boolean; siteId?: string }> = [];
   isSearchingOrigin = false;
   isSearchingDest = false;
-  private originSearchTimeout: any;
-  private destSearchTimeout: any;
+  private originSearchTimeout: ReturnType<typeof setTimeout> | null = null;
+  private destSearchTimeout: ReturnType<typeof setTimeout> | null = null;
+  private originAbortController?: AbortController;
+  private destAbortController?: AbortController;
 
   // Répertoire des principaux repères et carrefours du Sénégal / Dakar
   private readonly defaultLocations: Array<{ label: string; sublabel: string; lat: number; lng: number }> = [
@@ -137,6 +139,18 @@ export class MissionsListComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.updateTimer) {
       clearInterval(this.updateTimer);
+    }
+    if (this.originSearchTimeout) {
+      clearTimeout(this.originSearchTimeout);
+    }
+    if (this.destSearchTimeout) {
+      clearTimeout(this.destSearchTimeout);
+    }
+    this.originAbortController?.abort();
+    this.destAbortController?.abort();
+    if (this.missionMap) {
+      this.missionMap.remove();
+      this.missionMap = undefined;
     }
   }
 
@@ -352,23 +366,38 @@ export class MissionsListComponent implements OnInit, OnDestroy {
     this.autoComputeDistance(sites);
   }
 
-  // --- RECHERCHE PRÉDICTIVE TYPE GOOGLE MAPS ---
+  // --- RECHERCHE PRÉDICTIVE TYPE GOOGLE MAPS (refactorisee + AbortController) ---
   onOriginInput(query: string, sites: GeoSite[]) {
     this.newMission.originName = query;
-    if (this.originSearchTimeout) clearTimeout(this.originSearchTimeout);
+    this.handlePlaceInput('ORIGIN', query, sites);
+  }
+
+  onDestInput(query: string, sites: GeoSite[]) {
+    this.newMission.destinationName = query;
+    this.handlePlaceInput('DEST', query, sites);
+  }
+
+  private handlePlaceInput(target: 'ORIGIN' | 'DEST', query: string, sites: GeoSite[]): void {
+    const isOrigin = target === 'ORIGIN';
+    if (isOrigin && this.originSearchTimeout) clearTimeout(this.originSearchTimeout);
+    if (!isOrigin && this.destSearchTimeout) clearTimeout(this.destSearchTimeout);
+    if (isOrigin) this.originAbortController?.abort();
+    else this.destAbortController?.abort();
 
     if (!query || query.trim().length < 2) {
-      this.originSuggestions = [];
-      this.isSearchingOrigin = false;
+      if (isOrigin) {
+        this.originSuggestions = [];
+        this.isSearchingOrigin = false;
+      } else {
+        this.destSuggestions = [];
+        this.isSearchingDest = false;
+      }
       return;
     }
 
     const q = query.toLowerCase().trim();
-
-    // 1. Suggestions locales instantanées (Sites favoris + Carrefours Sénégal)
     const localMatches: Array<{ label: string; sublabel?: string; lat: number; lng: number; isFavorite?: boolean; siteId?: string }> = [];
 
-    // Favoris
     sites.forEach(s => {
       if (s.name.toLowerCase().includes(q) || (s.address && s.address.toLowerCase().includes(q))) {
         localMatches.push({
@@ -382,7 +411,6 @@ export class MissionsListComponent implements OnInit, OnDestroy {
       }
     });
 
-    // Lieux pré-indexés Dakar/Sénégal
     this.defaultLocations.forEach(loc => {
       if (loc.label.toLowerCase().includes(q) || loc.sublabel.toLowerCase().includes(q)) {
         if (!localMatches.some(m => m.label.toLowerCase() === loc.label.toLowerCase())) {
@@ -397,16 +425,26 @@ export class MissionsListComponent implements OnInit, OnDestroy {
       }
     });
 
-    this.originSuggestions = localMatches.slice(0, 5);
+    const initialSuggestions = localMatches.slice(0, 5);
+    if (isOrigin) {
+      this.originSuggestions = initialSuggestions;
+      this.isSearchingOrigin = true;
+    } else {
+      this.destSuggestions = initialSuggestions;
+      this.isSearchingDest = true;
+    }
 
-    // 2. Debounce recherche en ligne Nominatim OSM
-    this.isSearchingOrigin = true;
-    this.originSearchTimeout = setTimeout(() => {
+    const controller = new AbortController();
+    if (isOrigin) this.originAbortController = controller;
+    else this.destAbortController = controller;
+
+    const timer = setTimeout(() => {
       const searchUrl = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query + ' Senegal') + '&limit=4&addressdetails=1';
-      fetch(searchUrl)
+      fetch(searchUrl, { signal: controller.signal })
         .then(res => res.json())
         .then(data => {
-          this.isSearchingOrigin = false;
+          if (controller.signal.aborted) return;
+          const current = isOrigin ? this.originSuggestions : this.destSuggestions;
           if (Array.isArray(data)) {
             data.forEach((item: any) => {
               const label = item.display_name.split(',')[0];
@@ -414,23 +452,29 @@ export class MissionsListComponent implements OnInit, OnDestroy {
               const lat = parseFloat(item.lat);
               const lng = parseFloat(item.lon);
 
-              if (!this.originSuggestions.some(s => Math.abs(s.lat - lat) < 0.001 && Math.abs(s.lng - lng) < 0.001)) {
-                this.originSuggestions.push({
-                  label,
-                  sublabel,
-                  lat,
-                  lng,
-                  isFavorite: false
-                });
+              if (!current.some(s => Math.abs(s.lat - lat) < 0.001 && Math.abs(s.lng - lng) < 0.001)) {
+                current.push({ label, sublabel, lat, lng, isFavorite: false });
               }
             });
-            this.originSuggestions = this.originSuggestions.slice(0, 6);
+          }
+          if (isOrigin) {
+            this.originSuggestions = current.slice(0, 6);
+            this.isSearchingOrigin = false;
+          } else {
+            this.destSuggestions = current.slice(0, 6);
+            this.isSearchingDest = false;
           }
         })
         .catch(() => {
-          this.isSearchingOrigin = false;
+          if (!controller.signal.aborted) {
+            if (isOrigin) this.isSearchingOrigin = false;
+            else this.isSearchingDest = false;
+          }
         });
     }, 400);
+
+    if (isOrigin) this.originSearchTimeout = timer;
+    else this.destSearchTimeout = timer;
   }
 
   selectOriginSuggestion(item: { label: string; sublabel?: string; lat: number; lng: number; isFavorite?: boolean; siteId?: string }) {
@@ -440,86 +484,6 @@ export class MissionsListComponent implements OnInit, OnDestroy {
     this.originCoords = { lat: item.lat, lng: item.lng };
     this.originSuggestions = [];
     this.updateMapRoute();
-  }
-
-  onDestInput(query: string, sites: GeoSite[]) {
-    this.newMission.destinationName = query;
-    if (this.destSearchTimeout) clearTimeout(this.destSearchTimeout);
-
-    if (!query || query.trim().length < 2) {
-      this.destSuggestions = [];
-      this.isSearchingDest = false;
-      return;
-    }
-
-    const q = query.toLowerCase().trim();
-
-    // 1. Suggestions locales instantanées
-    const localMatches: Array<{ label: string; sublabel?: string; lat: number; lng: number; isFavorite?: boolean; siteId?: string }> = [];
-
-    // Favoris
-    sites.forEach(s => {
-      if (s.name.toLowerCase().includes(q) || (s.address && s.address.toLowerCase().includes(q))) {
-        localMatches.push({
-          label: s.name,
-          sublabel: s.address || 'Site favori de la flotte',
-          lat: s.latitude,
-          lng: s.longitude,
-          isFavorite: true,
-          siteId: s.id
-        });
-      }
-    });
-
-    // Lieux Dakar / Sénégal
-    this.defaultLocations.forEach(loc => {
-      if (loc.label.toLowerCase().includes(q) || loc.sublabel.toLowerCase().includes(q)) {
-        if (!localMatches.some(m => m.label.toLowerCase() === loc.label.toLowerCase())) {
-          localMatches.push({
-            label: loc.label,
-            sublabel: loc.sublabel,
-            lat: loc.lat,
-            lng: loc.lng,
-            isFavorite: false
-          });
-        }
-      }
-    });
-
-    this.destSuggestions = localMatches.slice(0, 5);
-
-    // 2. Debounce recherche en ligne Nominatim OSM
-    this.isSearchingDest = true;
-    this.destSearchTimeout = setTimeout(() => {
-      const searchUrl = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query + ' Senegal') + '&limit=4&addressdetails=1';
-      fetch(searchUrl)
-        .then(res => res.json())
-        .then(data => {
-          this.isSearchingDest = false;
-          if (Array.isArray(data)) {
-            data.forEach((item: any) => {
-              const label = item.display_name.split(',')[0];
-              const sublabel = item.display_name.split(',').slice(1, 4).join(',').trim();
-              const lat = parseFloat(item.lat);
-              const lng = parseFloat(item.lon);
-
-              if (!this.destSuggestions.some(s => Math.abs(s.lat - lat) < 0.001 && Math.abs(s.lng - lng) < 0.001)) {
-                this.destSuggestions.push({
-                  label,
-                  sublabel,
-                  lat,
-                  lng,
-                  isFavorite: false
-                });
-              }
-            });
-            this.destSuggestions = this.destSuggestions.slice(0, 6);
-          }
-        })
-        .catch(() => {
-          this.isSearchingDest = false;
-        });
-    }, 400);
   }
 
   selectDestSuggestion(item: { label: string; sublabel?: string; lat: number; lng: number; isFavorite?: boolean; siteId?: string }) {
@@ -779,6 +743,6 @@ export class MissionsListComponent implements OnInit, OnDestroy {
     });
 
     this.toast.success(`Tournée ${created.code} créée et surveillée par télématique.`);
-    this.isModalOpen = false;
+    this.closeModal();
   }
 }

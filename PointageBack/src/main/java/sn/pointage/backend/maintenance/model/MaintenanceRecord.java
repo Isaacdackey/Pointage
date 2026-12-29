@@ -5,7 +5,12 @@ import java.time.LocalDate;
 import java.time.Instant;
 
 @Entity
-@Table(name = "maintenance_records")
+@Table(
+    name = "maintenance_records",
+    indexes = {
+        @Index(name = "idx_maintenance_vehicle_date", columnList = "vehicleId, serviceDate")
+    }
+)
 public class MaintenanceRecord {
 
     @Id

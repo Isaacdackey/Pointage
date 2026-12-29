@@ -4,11 +4,12 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.pointage.backend.shared.response.RestResponse;
 import sn.pointage.backend.site.dto.GeoSiteRequest;
+import sn.pointage.backend.site.dto.SiteVisitLogResponse;
 import sn.pointage.backend.site.model.GeoSite;
-import sn.pointage.backend.site.model.SiteVisitLog;
 import sn.pointage.backend.site.service.GeoSiteService;
 
 import java.util.List;
@@ -49,14 +50,15 @@ public class GeoSiteController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<RestResponse<Void>> deleteSite(@PathVariable Long id) {
         siteService.deleteSite(id);
         return ResponseEntity.ok(RestResponse.success(null, "Site favori supprimé avec succès"));
     }
 
     @GetMapping("/visits/logs")
-    public ResponseEntity<RestResponse<List<SiteVisitLog>>> getAllVisits() {
-        List<SiteVisitLog> visits = siteService.getAllVisits();
+    public ResponseEntity<RestResponse<List<SiteVisitLogResponse>>> getAllVisits() {
+        List<SiteVisitLogResponse> visits = siteService.getAllVisits();
         return ResponseEntity.ok(RestResponse.success(visits, "Journal des passages automatiques"));
     }
 }

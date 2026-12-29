@@ -9,7 +9,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "scheduled_deadlines")
+@Table(
+    name = "scheduled_deadlines",
+    indexes = {
+        @Index(name = "idx_deadlines_vehicle", columnList = "vehicleId"),
+        @Index(name = "idx_deadlines_due_date", columnList = "dueDate"),
+        @Index(name = "idx_deadlines_type", columnList = "type")
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor

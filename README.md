@@ -7,7 +7,7 @@ Plateforme moderne de gestion, suivi GPS en temps réel et pointage des flottes 
 Le dépôt est structuré en deux parties principales :
 
 - **`PointageFront/`** : Application Frontend développée avec **Angular 19** (Standalone Components, Leaflet pour la cartographie GPS interactive, Material Symbols, SCSS, design system accessible et réactif).
-- **`PointageBack/`** : API Backend développée avec **Spring Boot 3** (Java 17+, Spring Security avec authentification JWT, Spring Data JPA / Hibernate, PostgreSQL, WebSocket pour les flux GPS temps réel).
+- **`PointageBack/`** : API Backend développée avec **Spring Boot 4.1.1** (Java 21, Spring Security avec authentification JWT HS256 stateless, Spring Data JPA / Hibernate, PostgreSQL, WebSocket).
 
 ---
 

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -18,7 +18,7 @@ import { ModalA11yDirective } from '../../shared/directives/modal-a11y.directive
   templateUrl: './sites-management.component.html',
   styleUrl: './sites-management.component.scss'
 })
-export class SitesManagementComponent {
+export class SitesManagementComponent implements OnDestroy {
   private mockService = inject(MockDataService);
   private authService = inject(AuthService);
   private toast = inject(ToastService);
@@ -232,5 +232,14 @@ export class SitesManagementComponent {
     this.mockService.addGeoSite(this.newSite);
     this.toast.success(`Site favori "${this.newSite.name}" ajouté avec succès au système de géofencing.`);
     this.closeAddModal();
+  }
+
+  ngOnDestroy(): void {
+    if (this.pickerMap) {
+      this.pickerMap.remove();
+      this.pickerMap = undefined;
+      this.pickerMarker = undefined;
+      this.pickerCircle = undefined;
+    }
   }
 }

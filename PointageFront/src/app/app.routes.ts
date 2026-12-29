@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/guards/auth.guard';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
 import { AdminLayoutComponent } from './layouts/admin-layout/admin-layout.component';
-import { DriverLayoutComponent } from './layouts/driver-layout/driver-layout.component';
 
 export const routes: Routes = [
   // 1. Redirection de la racine vers dashboard (ou login si non connecté)

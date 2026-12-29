@@ -1,0 +1,39 @@
+# Render Blueprint — GeoFleet Backend (Spring Boot 4.1.1 / Java 21)
+# Compatible aussi avec Railway (pointer Root Directory sur PointageBack)
+services:
+  - type: web
+    name: geofleet-backend
+    runtime: docker
+    rootDir: PointageBack
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      # Passer a "validate" une fois toutes les tables/colonnes creees (ou apres ajout de Flyway)
+      - key: JPA_DDL_AUTO
+        value: update
+      - key: JPA_SHOW_SQL
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRATION_HOURS
+        value: "24"
+      - key: FRONTEND_URL
+        sync: false
+      - key: MAX_SPEED_KPH
+        value: "90"

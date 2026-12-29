@@ -50,3 +50,6 @@ retranscription*.md
 
 .vercel
 .env*
+
+# Audit reports & working files
+reports/

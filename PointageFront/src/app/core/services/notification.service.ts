@@ -82,11 +82,19 @@ export class NotificationService {
     }
   }
 
+  private audioCtx?: AudioContext;
+
   private playAudioChime() {
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!this.audioCtx || this.audioCtx.state === 'closed') {
+        this.audioCtx = new AudioCtx();
+      }
+      const ctx = this.audioCtx;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
@@ -100,10 +108,15 @@ export class NotificationService {
       osc.connect(gain);
       gain.connect(ctx.destination);
 
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
+
       osc.start();
       osc.stop(ctx.currentTime + 0.35);
     } catch {
-      
+      // Audio non disponible ou bloque par la politique autoplay
     }
   }
 }

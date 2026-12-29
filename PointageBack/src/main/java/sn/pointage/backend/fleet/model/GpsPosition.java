@@ -4,7 +4,15 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "gps_positions")
+@Table(
+    name = "gps_positions",
+    indexes = {
+        @Index(name = "idx_gps_vehicle_event_time", columnList = "vehicleId, eventTime")
+    },
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_gps_tracker_event_time", columnNames = {"trackerId", "eventTime"})
+    }
+)
 public class GpsPosition {
 
     @Id

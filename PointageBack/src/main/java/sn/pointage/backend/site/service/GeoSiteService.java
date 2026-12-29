@@ -5,8 +5,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.pointage.backend.shared.exception.EntityNotFoundException;
 import sn.pointage.backend.site.dto.GeoSiteRequest;
+import sn.pointage.backend.site.dto.SiteVisitLogResponse;
 import sn.pointage.backend.site.model.GeoSite;
-import sn.pointage.backend.site.model.SiteVisitLog;
 import sn.pointage.backend.site.repository.GeoSiteRepository;
 import sn.pointage.backend.site.repository.SiteVisitLogRepository;
 
@@ -72,7 +72,9 @@ public class GeoSiteService {
     }
 
     @Transactional(readOnly = true)
-    public List<SiteVisitLog> getAllVisits() {
-        return visitLogRepository.findByOrderByEnteredAtDesc();
+    public List<SiteVisitLogResponse> getAllVisits() {
+        return visitLogRepository.findByOrderByEnteredAtDesc().stream()
+            .map(SiteVisitLogResponse::fromEntity)
+            .toList();
     }
 }

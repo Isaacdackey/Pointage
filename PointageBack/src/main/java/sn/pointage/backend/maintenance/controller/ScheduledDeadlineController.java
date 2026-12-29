@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.pointage.backend.maintenance.dto.ScheduledDeadlineRequest;
 import sn.pointage.backend.maintenance.model.DeadlineType;
@@ -46,6 +47,7 @@ public class ScheduledDeadlineController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<RestResponse<Void>> deleteDeadline(@PathVariable Long id) {
         deadlineService.deleteDeadline(id);
         return ResponseEntity.ok(RestResponse.success(null, "Échéance supprimée avec succès"));

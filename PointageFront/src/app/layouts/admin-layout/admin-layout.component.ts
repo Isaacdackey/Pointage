@@ -7,7 +7,8 @@ import { MockDataService } from '../../core/services/mock-data.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ThemeService } from '../../core/services/theme.service';
-import { map } from 'rxjs/operators';
+import { map, take } from 'rxjs/operators';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { ModalA11yDirective } from '../../shared/directives/modal-a11y.directive';
 
@@ -113,7 +114,7 @@ export class AdminLayoutComponent {
       this.searchResults = [];
       return;
     }
-    this.mockService.getVehicles().subscribe(vehicles => {
+    this.mockService.getVehicles().pipe(take(1)).subscribe(vehicles => {
       this.searchResults = vehicles.filter(v =>
         v.registrationNumber.toLowerCase().includes(q) ||
         v.make.toLowerCase().includes(q) ||
@@ -169,8 +170,19 @@ export class AdminLayoutComponent {
       return;
     }
 
-    // Succès
-    this.toastService.success('Votre mot de passe a été modifié avec succès.');
-    this.closePasswordModal();
+    this.authService.changePassword(
+      this.passwordForm.currentPassword,
+      this.passwordForm.newPassword,
+      this.passwordForm.confirmPassword
+    ).subscribe({
+      next: () => {
+        this.toastService.success('Votre mot de passe a été modifié avec succès.');
+        this.closePasswordModal();
+      },
+      error: (err: HttpErrorResponse) => {
+        const msg = err.error?.message || 'Impossible de modifier le mot de passe. Vérifiez votre mot de passe actuel.';
+        this.toastService.error(msg);
+      }
+    });
   }
 }
