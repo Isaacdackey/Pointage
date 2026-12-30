@@ -128,6 +128,18 @@
         </tr>
       </thead>
       <tbody>
+        <tr *ngIf="(paginatedVehicles$ | async)?.length === 0">
+          <td colspan="9">
+            <div class="empty-state">
+              <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+              <p>Aucun véhicule enregistré dans la flotte pour le moment.</p>
+              <button type="button" class="btn btn-outline" (click)="openVehicleModal()">
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                Enregistrer un Véhicule
+              </button>
+            </div>
+          </td>
+        </tr>
         <tr *ngFor="let v of paginatedVehicles$ | async">
           <td data-label="Immatriculation"><strong class="plate-badge">{{ v.registrationNumber }}</strong></td>
           <td data-label="Marque & Modèle">{{ v.make }} {{ v.model }}</td>
@@ -231,6 +243,14 @@
         </tr>
       </thead>
       <tbody>
+        <tr *ngIf="(maintenanceRecords$ | async)?.length === 0">
+          <td colspan="7">
+            <div class="empty-state">
+              <span class="material-symbols-outlined" aria-hidden="true">build_circle</span>
+              <p>Aucune intervention d'entretien enregistrée pour le moment.</p>
+            </div>
+          </td>
+        </tr>
         <tr *ngFor="let m of maintenanceRecords$ | async">
           <td data-label="Date">{{ m.serviceDate }}</td>
           <td data-label="Véhicule"><strong class="plate-badge">{{ m.vehicleReg }}</strong></td>
@@ -285,6 +305,14 @@
               </tr>
             </thead>
             <tbody>
+              <tr *ngIf="(drivers$ | async)?.length === 0">
+                <td colspan="7">
+                  <div class="empty-state">
+                    <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+                    <p>Aucun chauffeur enregistré pour le moment.</p>
+                  </div>
+                </td>
+              </tr>
               <tr *ngFor="let d of drivers$ | async">
                 <td data-label="Nom Complet"><strong>{{ d.fullName }}</strong></td>
                 <td data-label="Permis"><code>{{ d.licenseNumber }}</code></td>
@@ -329,6 +357,14 @@
               </tr>
             </thead>
             <tbody>
+              <tr *ngIf="(trackers$ | async)?.length === 0">
+                <td colspan="7">
+                  <div class="empty-state">
+                    <span class="material-symbols-outlined" aria-hidden="true">gps_off</span>
+                    <p>Aucun traceur GPS enregistré pour le moment.</p>
+                  </div>
+                </td>
+              </tr>
               <tr *ngFor="let t of trackers$ | async">
                 <td data-label="IMEI"><code class="tracker-code">{{ t.identifier }}</code></td>
                 <td data-label="Fournisseur">{{ t.vendor }}</td>

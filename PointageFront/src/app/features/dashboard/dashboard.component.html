@@ -80,6 +80,14 @@
                 </tr>
               </thead>
               <tbody>
+                <tr *ngIf="(paginatedVehicles$ | async)?.length === 0">
+                  <td colspan="6">
+                    <div class="empty-state">
+                      <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+                      <p>Aucun véhicule à afficher pour le moment.</p>
+                    </div>
+                  </td>
+                </tr>
                 <tr *ngFor="let v of paginatedVehicles$ | async">
                   <td data-label="Véhicule">
                     <div class="vehicle-cell">

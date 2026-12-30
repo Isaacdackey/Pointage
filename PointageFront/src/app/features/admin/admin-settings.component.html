@@ -89,6 +89,14 @@
               </tr>
             </thead>
             <tbody>
+              <tr *ngIf="!isLoadingAuditLogs && auditLogs.length === 0">
+                <td colspan="6">
+                  <div class="empty-state">
+                    <span class="material-symbols-outlined" aria-hidden="true">history</span>
+                    <p>Aucune trace d'audit enregistrée pour le moment.</p>
+                  </div>
+                </td>
+              </tr>
               <tr *ngFor="let a of auditLogs">
                 <td data-label="Horodatage"><code class="time-code">{{ formatTimestamp(a.timestamp) }}</code></td>
                 <td data-label="Utilisateur">
@@ -258,6 +266,14 @@
               </tr>
             </thead>
             <tbody>
+              <tr *ngIf="!isLoadingUsers && users.length === 0">
+                <td colspan="6">
+                  <div class="empty-state">
+                    <span class="material-symbols-outlined" aria-hidden="true">group_off</span>
+                    <p>Aucun utilisateur enregistré pour le moment.</p>
+                  </div>
+                </td>
+              </tr>
               <tr *ngFor="let u of users">
                 <td data-label="Nom Complet">
                   <strong>{{ u.fullName }}</strong>

@@ -61,7 +61,16 @@
     role="tabpanel"
     aria-labelledby="tab-sites"
   >
-    <div class="sites-grid">
+    <div class="empty-state card" *ngIf="(geoSites$ | async)?.length === 0">
+      <span class="material-symbols-outlined" aria-hidden="true">location_off</span>
+      <p>Aucun site favori enregistré pour le moment.</p>
+      <button type="button" class="btn btn-outline" (click)="openAddModal()">
+        <span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>
+        Ajouter un Site Favori
+      </button>
+    </div>
+
+    <div class="sites-grid" *ngIf="((geoSites$ | async)?.length || 0) > 0">
       <div class="site-card card" *ngFor="let site of geoSites$ | async">
         <div class="site-card-header">
           <div class="site-badge" [attr.data-cat]="site.category">
@@ -139,6 +148,14 @@
           </tr>
         </thead>
         <tbody>
+          <tr *ngIf="(siteVisits$ | async)?.length === 0">
+            <td colspan="7">
+              <div class="empty-state">
+                <span class="material-symbols-outlined" aria-hidden="true">history_toggle_off</span>
+                <p>Aucun passage ou arrêt détecté pour le moment.</p>
+              </div>
+            </td>
+          </tr>
           <tr *ngFor="let visit of siteVisits$ | async">
             <td data-label="Véhicule">
               <strong class="plate-badge">{{ visit.vehicleReg }}</strong>
