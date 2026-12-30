@@ -6,12 +6,13 @@ import { MockDataService } from '../../core/services/mock-data.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { ToastService } from '../../shared/services/toast.service';
+import { SnPhoneMaskDirective } from '../../shared/directives/sn-phone-mask.directive';
 import { MaintenanceStatus, MaintenanceType, VehicleType } from '../../core/models/fleet.models';
 
 @Component({
   selector: 'app-fleet-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, PageHeaderComponent, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, PageHeaderComponent, StatusBadgeComponent, SnPhoneMaskDirective],
   templateUrl: './fleet-management.component.html',
   styleUrl: './fleet-management.component.scss'
 })

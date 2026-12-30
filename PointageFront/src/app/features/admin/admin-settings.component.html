@@ -357,9 +357,13 @@
                 <input
                   id="usr-phone"
                   type="tel"
+                  appSnPhoneMask
+                  maxlength="17"
+                  pattern="^\+221\s?(7[05678]|33)\s?\d{3}\s?\d{2}\s?\d{2}$"
                   [(ngModel)]="newUser.phone"
                   name="phone"
-                  placeholder="+221 77 000 00 00"
+                  placeholder="+221 77 765 66 77"
+                  title="Format sénégalais requis : +221 77 765 66 77"
                   class="form-input"
                 />
               </div>

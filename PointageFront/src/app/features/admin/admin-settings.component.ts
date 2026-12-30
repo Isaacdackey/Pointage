@@ -5,6 +5,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { ToastService } from '../../shared/services/toast.service';
 
 import { ModalA11yDirective } from '../../shared/directives/modal-a11y.directive';
+import { SnPhoneMaskDirective } from '../../shared/directives/sn-phone-mask.directive';
 import { UserRole } from '../../core/services/auth.service';
 import { ApiService } from '../../core/services/api.service';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -34,7 +35,7 @@ export interface ManagedUser {
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, PageHeaderComponent, ModalA11yDirective],
+  imports: [CommonModule, FormsModule, PageHeaderComponent, ModalA11yDirective, SnPhoneMaskDirective],
   templateUrl: './admin-settings.component.html',
   styleUrl: './admin-settings.component.scss'
 })

@@ -10,11 +10,12 @@ import { GeoSite, SiteCategory, SiteVisitLog } from '../../core/models/fleet.mod
 import * as L from 'leaflet';
 
 import { ModalA11yDirective } from '../../shared/directives/modal-a11y.directive';
+import { SnPhoneMaskDirective } from '../../shared/directives/sn-phone-mask.directive';
 
 @Component({
   selector: 'app-sites-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, ModalA11yDirective],
+  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, ModalA11yDirective, SnPhoneMaskDirective],
   templateUrl: './sites-management.component.html',
   styleUrl: './sites-management.component.scss'
 })

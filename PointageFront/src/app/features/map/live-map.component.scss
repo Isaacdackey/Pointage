@@ -466,7 +466,7 @@
   position: absolute;
   top: 1rem;
   right: 1rem;
-  bottom: 1rem;
+  max-height: calc(100% - 2rem);
   width: 320px;
   max-width: calc(100% - 2rem);
   background: var(--bg-overlay);
