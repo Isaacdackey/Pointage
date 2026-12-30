@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <!-- GPS Pin -->
+  <path d="M32 13c-8.3 0-15 6.7-15 15 0 11.2 15 23 15 23s15-11.8 15-23c0-8.3-6.7-15-15-15z" fill="#ffffff"/>
+  <!-- Inner dot / signal -->
+  <circle cx="32" cy="28" r="6" fill="#ea4c0e"/>
+  <!-- Subtle GPS radar arc -->
+  <path d="M21 20a13 13 0 0 1 22 0" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
